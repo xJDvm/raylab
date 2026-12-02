@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>raylab viewer</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>raylab</h1>
+      <p class="tagline">A path tracer that converges in front of you, pass by pass.</p>
+    </header>
+    <main class="layout">
+      <form class="panel controls" id="controls" autocomplete="off">
+        <label class="field">
+          <span>Scene</span>
+          <select data-testid="scene" name="scene"></select>
+        </label>
+        <label class="field">
+          <span>Size</span>
+          <select id="size" name="size">
+            <option value="320x240" selected>320 × 240</option>
+            <option value="480x360">480 × 360</option>
+            <option value="640x480">640 × 480</option>
+          </select>
+        </label>
+        <div class="row">
+          <label class="field">
+            <span>Samples per pass</span>
+            <input id="spp" name="spp" type="number" inputmode="numeric" min="1" max="256" step="1" value="4" />
+          </label>
+          <label class="field">
+            <span>Passes</span>
+            <input id="passes" name="passes" type="number" inputmode="numeric" min="1" max="256" step="1" value="16" />
+          </label>
+          <label class="field">
+            <span>Seed</span>
+            <input id="seed" name="seed" type="number" inputmode="numeric" min="0" max="4294967295" step="1" value="1" />
+          </label>
+        </div>
+        <div class="actions">
+          <button class="primary" type="submit" data-testid="render" disabled>Render</button>
+          <button type="button" data-testid="cancel" disabled>Cancel</button>
+          <a class="button" data-testid="download" hidden>Download PNG</a>
+        </div>
+      </form>
+      <section class="panel viewer" aria-label="Render">
+        <canvas data-testid="canvas" width="320" height="240" aria-label="Render preview"></canvas>
+        <p class="progress" data-testid="pass">&ndash;</p>
+        <p class="status" data-testid="status" role="status">Loading scenes…</p>
+        <figure class="noise">
+          <svg data-testid="noise" viewBox="0 0 240 48" preserveAspectRatio="none" role="img" aria-label="Noise per pass on a logarithmic scale">
+            <polyline id="noise-line" class="noise-line" vector-effect="non-scaling-stroke" points="" />
+          </svg>
+          <figcaption>Noise <span id="noise-value">–</span></figcaption>
+        </figure>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
