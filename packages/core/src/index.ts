@@ -8,3 +8,14 @@ export { BVH_MAX_PRIMITIVES, buildBvh, bvhStats, intersectBvh } from "./bvh.js";
 export type { Bvh, BvhStats, BoundedPrimitive } from "./bvh.js";
 export { Plane, Sphere, Triangle } from "./shapes.js";
 export type { Hit } from "./shapes.js";
+export { Camera } from "./camera.js";
+export type { CameraOptions } from "./camera.js";
+export { emissive, glass, lambertian, metal, scatter } from "./material.js";
+export type {
+  Emissive,
+  Glass,
+  Lambertian,
+  Material,
+  Metal,
+  Scatter,
+} from "./material.js";
