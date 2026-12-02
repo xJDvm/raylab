@@ -3,9 +3,13 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
+  BUILTIN_SCENE_IDS,
   MAX_ERROR_LENGTH,
   MAX_JOB_ID_LENGTH,
   MAX_TILE_SIDE,
+  builtinRefError,
+  isBuiltinRef,
+  isBuiltinSceneId,
   isErrorReply,
   isJobId,
   isRenderTask,
@@ -150,5 +154,103 @@ describe("protocol validators", () => {
     );
     expect(isErrorReply({ type: "error", message: 42 })).toBe(false);
     expect(isErrorReply({ type: "tile", message: "x" })).toBe(false);
+  });
+});
+
+/** Expected reasons for the rejected references above. */
+const BUILTIN_ERROR = "builtin must be one of cornell, spheres, bvh-stress";
+const SEED_ERROR_SCOPE = "seed applies only to the spheres scene";
+const SEED_RANGE_ERROR = "seed must be an integer in [0, 4294967295]";
+
+describe("built-in scene references", () => {
+  it("names exactly the three built-in scenes", () => {
+    expect([...BUILTIN_SCENE_IDS]).toEqual(["cornell", "spheres", "bvh-stress"]);
+    for (const id of BUILTIN_SCENE_IDS) {
+      expect(isBuiltinSceneId(id)).toBe(true);
+    }
+    for (const value of ["Cornell", "bvh_stress", "", "constructor", 1, null]) {
+      expect(isBuiltinSceneId(value)).toBe(false);
+    }
+  });
+
+  it.each([
+    ["cornell", { builtin: "cornell" }],
+    ["bvh-stress", { builtin: "bvh-stress" }],
+    ["spheres without a seed", { builtin: "spheres" }],
+    ["spheres with seed 0", { builtin: "spheres", seed: 0 }],
+    ["spheres with the largest seed", { builtin: "spheres", seed: 0xffffffff }],
+    ["spheres with an explicit undefined seed", { builtin: "spheres", seed: undefined }],
+  ])("accepts %s", (_name, ref) => {
+    expect(builtinRefError(ref)).toBeUndefined();
+    expect(isBuiltinRef(ref)).toBe(true);
+  });
+
+  it.each([
+    ["an unknown scene id", { builtin: "missing" }, BUILTIN_ERROR],
+    ["a missing scene id", { seed: 1 }, BUILTIN_ERROR],
+    ["a scene id that is not a string", { builtin: 3 }, BUILTIN_ERROR],
+    ["an unknown key", { builtin: "cornell", extra: 1 }, "extra is not a known field"],
+    ["a seed on cornell", { builtin: "cornell", seed: 1 }, SEED_ERROR_SCOPE],
+    ["a seed on bvh-stress", { builtin: "bvh-stress", seed: 1 }, SEED_ERROR_SCOPE],
+    ["a negative seed", { builtin: "spheres", seed: -1 }, SEED_RANGE_ERROR],
+    ["a seed of 2^32", { builtin: "spheres", seed: 0x100000000 }, SEED_RANGE_ERROR],
+    ["a fractional seed", { builtin: "spheres", seed: 1.5 }, SEED_RANGE_ERROR],
+    ["a string seed", { builtin: "spheres", seed: "1" }, SEED_RANGE_ERROR],
+    ["a NaN seed", { builtin: "spheres", seed: Number.NaN }, SEED_RANGE_ERROR],
+    ["an array", [], "must be a JSON object"],
+    ["null", null, "must be a JSON object"],
+  ])("rejects %s with a reason", (_name, ref, reason) => {
+    expect(builtinRefError(ref)).toBe(reason);
+    expect(isBuiltinRef(ref)).toBe(false);
+  });
+
+  it("accepts a render task whose scene is a built-in reference", () => {
+    const task = {
+      jobId: "job-builtin",
+      scene: { builtin: "spheres", seed: 3 },
+      settings: { width: 8, height: 6, samplesPerPass: 1, passes: 1, maxDepth: 2, seed: 1 },
+      tile: { x0: 0, y0: 0, w: 8, h: 6 },
+      pass: 0,
+    };
+    expect(isRenderTask(task)).toBe(true);
+    expect(isWireTask({ ...task, attempt: 0 })).toBe(true);
+  });
+
+  it("rejects a render task whose built-in reference is invalid", () => {
+    const task = {
+      jobId: "job-builtin",
+      scene: { builtin: "missing" },
+      settings: { width: 8, height: 6, samplesPerPass: 1, passes: 1, maxDepth: 2, seed: 1 },
+      tile: { x0: 0, y0: 0, w: 8, h: 6 },
+      pass: 0,
+    };
+    expect(isRenderTask(task)).toBe(false);
+    expect(isRenderTask({ ...task, scene: { builtin: "cornell", seed: 2 } })).toBe(false);
+    expect(isRenderTask({ ...task, scene: { builtin: "spheres", seed: 2 ** 32 } })).toBe(false);
+  });
+
+  it("still accepts a JSON scene that is not a built-in reference", () => {
+    const task = {
+      jobId: "job-json",
+      scene: { camera: {} },
+      settings: { width: 8, height: 6, samplesPerPass: 1, passes: 1, maxDepth: 2, seed: 1 },
+      tile: { x0: 0, y0: 0, w: 8, h: 6 },
+      pass: 0,
+    };
+    expect(isRenderTask(task)).toBe(true);
+    expect(isRenderTask({ ...task, scene: undefined })).toBe(false);
+  });
+
+  it("agrees with builtinRefError on arbitrary values", () => {
+    fc.assert(
+      fc.property(fc.anything(), (value) => {
+        const valid = isBuiltinRef(value);
+        expect(valid).toBe(builtinRefError(value) === undefined);
+        if (valid) {
+          expect(value).toMatchObject({ builtin: expect.any(String) });
+        }
+      }),
+      { numRuns: 300 },
+    );
   });
 });

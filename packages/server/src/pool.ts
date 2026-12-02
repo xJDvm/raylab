@@ -85,7 +85,7 @@ export class WorkerPool {
         return;
       }
       if (!isRenderTask(task)) {
-        reject(new RangeError("invalid render task: check jobId, settings, tile and pass"));
+        reject(new RangeError("invalid render task: check jobId, scene, settings, tile and pass"));
         return;
       }
       this.#queue.push({ task, attempt: 0, resolve, reject });

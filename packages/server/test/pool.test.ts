@@ -1,6 +1,16 @@
-import { renderTile, parseScene, tilesFor, type Settings, type Tile } from "@raylab/core";
+import {
+  cornell,
+  parseScene,
+  renderTile,
+  tilesFor,
+  type Settings,
+  type Tile,
+} from "@raylab/core";
+import { once } from "node:events";
+import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { isErrorReply, isTileReply } from "../src/protocol.js";
 import { WorkerPool, type RenderTask } from "../src/pool.js";
 
 /** Compiled worker; the tests run against `dist`, so `npm run build` must run first. */
@@ -166,6 +176,8 @@ describe("WorkerPool", () => {
 
   it.each([
     ["an empty job identifier", { jobId: "" }],
+    ["an unknown built-in scene", { scene: { builtin: "missing" } }],
+    ["a seed on cornell", { scene: { builtin: "cornell", seed: 1 } }],
     ["a job identifier with a space", { jobId: "a b" }],
     ["a tile outside the image", { tile: { x0: 4, y0: 0, w: 5, h: 4 } }],
     ["a tile wider than the tile limit", { tile: { x0: 0, y0: 0, w: 257, h: 1 } }],
@@ -179,6 +191,37 @@ describe("WorkerPool", () => {
 
     await expect(pool.run(task)).rejects.toThrow(RangeError);
     expect(pool.aliveWorkers).toBe(0);
+  });
+
+  it("renders a built-in scene bit for bit like the main thread", async () => {
+    const pool = makePool(1);
+    const task = { ...allTasks("job-cornell")[0], scene: { builtin: "cornell" } } as RenderTask;
+
+    const result = await pool.run(task);
+
+    const scene = cornell();
+    expect(sameBits(result, renderTile(scene, SETTINGS, task.tile, task.pass))).toBe(true);
+  });
+
+  it("answers an unknown built-in scene with an error and keeps the thread serving", async () => {
+    const worker = new Worker(WORKER_URL);
+    try {
+      const reply = once(worker, "message");
+      worker.postMessage({
+        ...allTasks("job-raw")[0],
+        scene: { builtin: "missing" },
+        attempt: 0,
+      });
+      const [message] = (await reply) as [unknown];
+      expect(isErrorReply(message)).toBe(true);
+
+      const next = once(worker, "message");
+      worker.postMessage({ ...allTasks("job-raw")[0], attempt: 0 });
+      const [tile] = (await next) as [unknown];
+      expect(isTileReply(tile, allTasks("job-raw")[0] as RenderTask)).toBe(true);
+    } finally {
+      await worker.terminate();
+    }
   });
 
   it("terminates every worker on close and rejects later work", async () => {

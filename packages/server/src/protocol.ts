@@ -4,6 +4,7 @@ import {
   MAX_PASSES,
   MAX_SAMPLES_PER_PASS,
   MAX_SEED,
+  type SceneId,
   type Settings,
   type Tile,
 } from "@raylab/core";
@@ -19,15 +20,35 @@ export const MAX_ERROR_LENGTH = 512;
 
 const JOB_ID_PATTERN = /^[A-Za-z0-9-]+$/;
 
+/** Identifiers of the scenes built into `@raylab/core`, the only scenes a request may name. */
+export const BUILTIN_SCENE_IDS: readonly SceneId[] = ["cornell", "spheres", "bvh-stress"];
+
+/** Seed used by the `spheres` scene when a reference does not give one. */
+export const DEFAULT_SPHERES_SEED = 0;
+
+const BUILTIN_ID_SET: ReadonlySet<unknown> = new Set<unknown>(BUILTIN_SCENE_IDS);
+
+/**
+ * Reference to a scene built into `@raylab/core`. `seed` is accepted only for
+ * `spheres`, where it selects the layout (default {@link DEFAULT_SPHERES_SEED}).
+ */
+export interface BuiltinSceneRef {
+  readonly builtin: SceneId;
+  readonly seed?: number | undefined;
+}
+
 /** A request to render one tile of one pass of a scene. */
 export interface RenderTask {
   /**
    * Identifier of the job that owns the scene. Within one pool, the same
    * identifier must always be used for the same scene: workers cache the
-   * parsed scene under this key.
+   * built or parsed scene under this key.
    */
   readonly jobId: string;
-  /** Scene in the JSON form accepted by `parseScene`. Must be structured-clonable. */
+  /**
+   * Scene to render: either a built-in reference {@link BuiltinSceneRef}, or a
+   * scene in the JSON form accepted by `parseScene`. Must be structured-clonable.
+   */
   readonly scene: unknown;
   /** Render parameters shared by all tiles of the job. */
   readonly settings: Settings;
@@ -73,6 +94,46 @@ function isRecord(value: unknown): value is JsonRecord {
 /** Checks that `value` is a safe integer in `[min, max]`. */
 function isIntegerIn(value: unknown, min: number, max: number): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+/** Checks that `value` names a built-in scene. */
+export function isBuiltinSceneId(value: unknown): value is SceneId {
+  return BUILTIN_ID_SET.has(value);
+}
+
+/**
+ * Explains why `value` is not a valid built-in scene reference, or returns
+ * `undefined` when it is valid. Only the keys `builtin` and `seed` are allowed;
+ * `seed` is allowed only for `spheres` and must be an integer in `[0, 2³²)`.
+ */
+export function builtinRefError(value: unknown): string | undefined {
+  if (!isRecord(value)) {
+    return "must be a JSON object";
+  }
+  for (const key of Object.keys(value)) {
+    if (key !== "builtin" && key !== "seed") {
+      return `${key} is not a known field`;
+    }
+  }
+  const { builtin, seed } = value;
+  if (!isBuiltinSceneId(builtin)) {
+    return `builtin must be one of ${BUILTIN_SCENE_IDS.join(", ")}`;
+  }
+  if (seed === undefined) {
+    return undefined;
+  }
+  if (builtin !== "spheres") {
+    return "seed applies only to the spheres scene";
+  }
+  if (!isIntegerIn(seed, 0, MAX_SEED)) {
+    return `seed must be an integer in [0, ${MAX_SEED}]`;
+  }
+  return undefined;
+}
+
+/** Checks that `value` is a valid built-in scene reference, see {@link builtinRefError}. */
+export function isBuiltinRef(value: unknown): value is BuiltinSceneRef {
+  return isRecord(value) && "builtin" in value && builtinRefError(value) === undefined;
 }
 
 /** Checks that `value` is a job identifier of 1 to {@link MAX_JOB_ID_LENGTH} safe characters. */
@@ -123,8 +184,20 @@ export function isPass(value: unknown, settings: Settings): value is number {
 }
 
 /**
- * Checks that `value` is a well-formed render task. The scene itself is not
- * inspected here; the worker validates it with `parseScene`.
+ * Checks that `scene` is either a valid built-in reference or a value to be
+ * parsed as JSON. A JSON scene is not inspected here; the worker validates it
+ * with `parseScene`.
+ */
+function isSceneField(scene: unknown): boolean {
+  if (scene === undefined) {
+    return false;
+  }
+  return !(isRecord(scene) && "builtin" in scene) || isBuiltinRef(scene);
+}
+
+/**
+ * Checks that `value` is a well-formed render task. A JSON scene is not
+ * inspected here; a built-in reference is checked by {@link builtinRefError}.
  */
 export function isRenderTask(value: unknown): value is RenderTask {
   if (!isRecord(value)) {
@@ -136,7 +209,7 @@ export function isRenderTask(value: unknown): value is RenderTask {
     isSettings(settings) &&
     isTile(tile, settings) &&
     isPass(pass, settings) &&
-    scene !== undefined
+    isSceneField(scene)
   );
 }
 

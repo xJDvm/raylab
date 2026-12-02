@@ -1,10 +1,20 @@
 import { parentPort, type MessagePort } from "node:worker_threads";
 import process from "node:process";
 
-import { parseScene, renderTile, type Scene, type Tile } from "@raylab/core";
+import {
+  bvhStress,
+  cornell,
+  parseScene,
+  renderTile,
+  spheres,
+  type Scene,
+  type Tile,
+} from "@raylab/core";
 
 import {
+  DEFAULT_SPHERES_SEED,
   MAX_ERROR_LENGTH,
+  isBuiltinRef,
   isWireTask,
   type WireTask,
   type WorkerReply,
@@ -64,13 +74,13 @@ function handle(port: MessagePort, message: unknown): void {
   }
 }
 
-/** Returns the parsed scene of `task`, parsing and caching it on first use. */
+/** Returns the scene of `task`, building or parsing it and caching it on first use. */
 function sceneFor(task: WireTask): Scene {
   const cached = scenes.get(task.jobId);
   if (cached !== undefined) {
     return cached;
   }
-  const scene = parseScene(task.scene);
+  const scene = buildScene(task.scene);
   if (scenes.size >= SCENE_CACHE_LIMIT) {
     const oldest = scenes.keys().next().value;
     if (oldest !== undefined) {
@@ -79,6 +89,24 @@ function sceneFor(task: WireTask): Scene {
   }
   scenes.set(task.jobId, scene);
   return scene;
+}
+
+/**
+ * Builds the scene named by a built-in reference, or parses a JSON scene. The
+ * message has already been validated, so a built-in reference names a known scene.
+ */
+function buildScene(source: unknown): Scene {
+  if (!isBuiltinRef(source)) {
+    return parseScene(source);
+  }
+  switch (source.builtin) {
+    case "cornell":
+      return cornell();
+    case "spheres":
+      return spheres(source.seed ?? DEFAULT_SPHERES_SEED);
+    case "bvh-stress":
+      return bvhStress();
+  }
 }
 
 /** Builds an error reply, truncating the message to the protocol limit. */
