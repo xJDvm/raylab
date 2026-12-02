@@ -18,7 +18,9 @@ export default defineConfig({
   forbidOnly: process.env.CI !== undefined,
   retries: 0,
   reporter: [["list"]],
-  // A pass of a path-traced frame takes seconds, so assertions on render progress wait longer than the default.
+  // A pass of a path-traced frame takes seconds and a whole render takes minutes, so both the
+  // test and its assertions on render progress wait longer than the Playwright defaults.
+  timeout: 180_000,
   expect: { timeout: 60_000 },
   use: {
     baseURL: `http://${HOST}:${PORT}`,
