@@ -27,3 +27,13 @@ export {
   radiance,
 } from "./integrator.js";
 export type { IntegratorStats, RadianceOptions } from "./integrator.js";
+export {
+  MAX_IMAGE_SIZE,
+  MAX_PASSES,
+  MAX_SAMPLES_PER_PASS,
+  MAX_SEED,
+  renderTile,
+  tilesFor,
+} from "./render.js";
+export type { Settings, Tile } from "./render.js";
+export { Accumulator, noiseEstimate } from "./image.js";
