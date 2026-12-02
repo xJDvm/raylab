@@ -1,0 +1,25 @@
+{
+  "name": "@raylab/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Path tracer core: math, geometry, BVH, materials and integrator (zero runtime dependencies)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
