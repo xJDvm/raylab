@@ -6,10 +6,10 @@ import type { Hit } from "./shapes.js";
 import { EPS, Vec3 } from "./vec3.js";
 
 /** Smallest index of refraction accepted for glass. */
-const MIN_IOR = 1;
+export const MIN_IOR = 1;
 
 /** Largest index of refraction accepted for glass. */
-const MAX_IOR = 3;
+export const MAX_IOR = 3;
 
 /** Squared length under which `n + p` is treated as degenerate in cosine sampling. */
 const DEGENERATE_SQ = 1e-16;

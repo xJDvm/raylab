@@ -37,3 +37,6 @@ export {
 } from "./render.js";
 export type { Settings, Tile } from "./render.js";
 export { Accumulator, noiseEstimate } from "./image.js";
+export { bvhStress, cornell, listScenes, spheres } from "./scenes.js";
+export type { SceneId, SceneInfo } from "./scenes.js";
+export { SceneError, parseScene } from "./scene-schema.js";
