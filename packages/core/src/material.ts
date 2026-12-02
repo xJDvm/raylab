@@ -1,6 +1,7 @@
 import { assertFiniteVec } from "./finite.js";
 import { Ray } from "./ray.js";
 import type { Rng } from "./rng.js";
+import { randomUnitVector } from "./sampling.js";
 import type { Hit } from "./shapes.js";
 import { EPS, Vec3 } from "./vec3.js";
 
@@ -190,14 +191,6 @@ function cosineDirection(n: Vec3, rng: Rng): Vec3 {
   }
   const dir = d.scale(1 / Math.sqrt(lenSq));
   return dir.dot(n) > 0 ? dir : n;
-}
-
-/** Uniform random point on the unit sphere (Marsaglia's height-and-angle method). */
-function randomUnitVector(rng: Rng): Vec3 {
-  const z = 2 * rng.next() - 1;
-  const phi = 2 * Math.PI * rng.next();
-  const r = Math.sqrt(1 - z * z);
-  return new Vec3(r * Math.cos(phi), r * Math.sin(phi), z);
 }
 
 /** @throws {RangeError} unless every component is finite and in `[0, 1]`. */

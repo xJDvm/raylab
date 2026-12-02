@@ -19,3 +19,11 @@ export type {
   Metal,
   Scatter,
 } from "./material.js";
+export { buildScene, sampleLight } from "./scene.js";
+export type { Light, LightSample, Scene, SceneDescription } from "./scene.js";
+export {
+  DEFAULT_MAX_SAMPLE_LUMINANCE,
+  MAX_DEPTH,
+  radiance,
+} from "./integrator.js";
+export type { IntegratorStats, RadianceOptions } from "./integrator.js";
