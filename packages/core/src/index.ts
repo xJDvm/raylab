@@ -4,5 +4,7 @@ export { EPS, Vec3 } from "./vec3.js";
 export { Ray } from "./ray.js";
 export { Rng, hash32 } from "./rng.js";
 export { AABB } from "./aabb.js";
+export { BVH_MAX_PRIMITIVES, buildBvh, bvhStats, intersectBvh } from "./bvh.js";
+export type { Bvh, BvhStats, BoundedPrimitive } from "./bvh.js";
 export { Plane, Sphere, Triangle } from "./shapes.js";
 export type { Hit } from "./shapes.js";
