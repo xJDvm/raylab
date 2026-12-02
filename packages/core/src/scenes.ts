@@ -30,7 +30,7 @@ const TERRAIN_CELLS = 50;
 const TWO_POW_32 = 4294967296;
 
 /**
- * Cornell box: five infinite walls with the camera inside an open front, a
+ * Cornell box: five infinite walls with an open front facing the camera, a
  * quad light of two triangles under the ceiling, a glass and a metal sphere.
  */
 export function cornell(): Scene {
@@ -75,12 +75,14 @@ export function cornell(): Scene {
     planes,
     materials,
     background: new Vec3(0, 0, 0),
+    // Outside the open front, far enough that the ceiling light falls inside
+    // the field of view and all five walls fit in the frame.
     camera: new Camera({
-      from: new Vec3(0, 0, 0.95),
+      from: new Vec3(0, 0, 3.5),
       at: new Vec3(0, 0, -1),
       up: new Vec3(0, 1, 0),
       vfovDeg: 40,
-      aspect: 1,
+      aspect: 4 / 3,
       aperture: 0,
     }),
   });

@@ -21,7 +21,7 @@ The core has no runtime dependencies. The HTTP server uses `node:http` and a `wo
 | --- | --- |
 | ![Cornell box rendered by raylab](docs/cornell.png) | ![Sphere field rendered by raylab](docs/spheres.png) |
 
-Both images are rendered at 320 × 240 with 4 passes of 4 samples per pixel (16 samples per pixel in total), the settings fixed in `e2e/screenshots.spec.ts`. The Cornell box is still visibly noisy at that count; more passes reduce it.
+Both images are captures of a 320 × 240 canvas, shown at a larger size. They use 4 passes of 4 samples per pixel (16 samples per pixel in total), the settings fixed in `e2e/screenshots.spec.ts`. The Cornell box is still visibly noisy at that count; more passes reduce it.
 
 ## Architecture
 

@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  Ray,
+  Rng,
   Sphere,
   Triangle,
   bvhStress,
   cornell,
+  intersectBvh,
   listScenes,
   renderTile,
   spheres,
   tilesFor,
+  type Hit,
   type Scene,
   type Settings,
 } from "../src/index.js";
@@ -54,6 +58,53 @@ describe("cornell", () => {
     expect(scene.lights.length).toBe(2);
     expect(scene.bvh.prims.filter((p) => p instanceof Sphere).length).toBe(2);
     expect(scene.planes.length).toBe(5);
+  });
+});
+
+/** Closest hit of a ray over the bounded primitives and every plane of `scene`. */
+function closestHit(scene: Scene, ray: Ray): Hit | null {
+  let best = intersectBvh(scene.bvh, ray);
+  for (const plane of scene.planes) {
+    const hit = plane.intersect(ray);
+    if (hit !== null && (best === null || hit.t < best.t)) {
+      best = hit;
+    }
+  }
+  return best;
+}
+
+describe("cornell camera", () => {
+  // Material ids of the Cornell box, in the order they are declared in cornell().
+  const WHITE = 0;
+  const RED = 1;
+  const GREEN = 2;
+  const LIGHT = 3;
+
+  const scene = cornell();
+  const rng = Rng.forPixel(1, 0, 0, 0);
+
+  it("sees the white back wall through the centre of the image", () => {
+    const hit = closestHit(scene, scene.camera.ray(0.5, 0.5, rng));
+    expect(hit?.materialId).toBe(WHITE);
+    expect(hit?.point.z).toBeCloseTo(-1, 9);
+  });
+
+  it.each([
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ])("corner (%s, %s) hits a side wall inside the box cross-section", (s, t) => {
+    const hit = closestHit(scene, scene.camera.ray(s, t, rng));
+    expect([RED, GREEN]).toContain(hit?.materialId);
+    expect(Math.abs(hit!.point.x)).toBeLessThanOrEqual(1 + 1e-9);
+    expect(Math.abs(hit!.point.y)).toBeLessThanOrEqual(1 + 1e-9);
+  });
+
+  it("shows the ceiling light somewhere on the vertical centre line", () => {
+    const rows = Array.from({ length: 101 }, (_, i) => i / 100);
+    const materials = rows.map((t) => closestHit(scene, scene.camera.ray(0.5, t, rng))?.materialId);
+    expect(materials).toContain(LIGHT);
   });
 });
 
