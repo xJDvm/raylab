@@ -18,6 +18,9 @@
   "engines": {
     "node": ">=22"
   },
+  "dependencies": {
+    "@raylab/core": "0.1.0"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
