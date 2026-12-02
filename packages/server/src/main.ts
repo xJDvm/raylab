@@ -13,7 +13,11 @@ const server = createServer(config, {
 
 let stopping: Promise<void> | undefined;
 
-/** Stops the server, its jobs and its worker pool. A second signal ends the process at once. */
+/**
+ * Stops the server, its jobs and its worker pool. The signal handlers are
+ * registered with `process.once`, so after the first signal the default
+ * behaviour is restored and a second signal ends the process at once.
+ */
 function shutdown(): void {
   stopping ??= server.close().catch(() => {
     process.exitCode = 1;

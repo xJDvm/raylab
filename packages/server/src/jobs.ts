@@ -263,6 +263,11 @@ export class JobManager {
     return job.id;
   }
 
+  /** Number of worker threads of the pool that are currently running. */
+  get aliveWorkers(): number {
+    return this.#pool.aliveWorkers;
+  }
+
   /** Returns a snapshot of the job, or `undefined` if it is unknown or has expired. */
   get(id: string): JobSnapshot | undefined {
     this.#prune();

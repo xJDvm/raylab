@@ -42,16 +42,29 @@ const REQUEST_TIMEOUT_MS = 30_000;
 /** Idle time before a keep-alive connection is closed, in milliseconds. */
 const KEEP_ALIVE_TIMEOUT_MS = 5_000;
 
+/** Number of TCP connections accepted at the same time; further connections are closed. */
+export const MAX_CONNECTIONS = 256;
+
 /** Matches `/api/jobs/:id`, `/api/jobs/:id/events` and `/api/jobs/:id/image.png`. */
 const JOB_PATH = /^\/api\/jobs\/([^/]+)(?:\/(events|image\.png))?$/;
 
 const NO_JOB_MESSAGE = "no job has this identifier";
 
-/** Headers sent with every response that is not a static file. */
-const API_HEADERS: OutgoingHttpHeaders = {
-  "cache-control": "no-store",
+/** Headers sent with every response, whatever its status or content. */
+const SECURITY_HEADERS: OutgoingHttpHeaders = {
+  "content-security-policy": "default-src 'self'",
   "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
 };
+
+/** Headers sent with every JSON and image response, which must never be cached. */
+const API_HEADERS: OutgoingHttpHeaders = {
+  ...SECURITY_HEADERS,
+  "cache-control": "no-store",
+};
+
+/** Media type that `POST /api/jobs` accepts. */
+const JSON_MEDIA_TYPE = "application/json";
 
 /** Dependencies that the HTTP server is built from. */
 export interface RenderServerDeps {
@@ -95,7 +108,7 @@ interface Context {
  * until {@link RenderServer.listen} is called.
  *
  * Routes: `GET /healthz`, `GET /api/scenes`, `POST /api/jobs` (201, 400, 413,
- * 429), `GET|DELETE /api/jobs/:id`, `GET /api/jobs/:id/events` (SSE),
+ * 415, 429), `GET|DELETE /api/jobs/:id`, `GET /api/jobs/:id/events` (SSE),
  * `GET /api/jobs/:id/image.png`. Any other `GET` or `HEAD` path is served from
  * `webRoot`. Unknown API paths answer 404 JSON and wrong methods answer 405.
  *
@@ -115,6 +128,7 @@ export function createServer(config: ServerConfig, deps: RenderServerDeps): Rend
       failInternal(res);
     });
   });
+  http.maxConnections = MAX_CONNECTIONS;
   http.headersTimeout = HEADERS_TIMEOUT_MS;
   http.requestTimeout = REQUEST_TIMEOUT_MS;
   http.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
@@ -211,6 +225,10 @@ async function createJob(
   res: ServerResponse,
   jobs: JobManager,
 ): Promise<void> {
+  if (!isJsonContentType(req.headers["content-type"])) {
+    sendError(res, 415, `content-type must be ${JSON_MEDIA_TYPE}`);
+    return;
+  }
   try {
     const body = await readJsonBody(req);
     const id = jobs.create(body);
@@ -276,7 +294,7 @@ function jobView(snapshot: JobSnapshot): object {
     completedPasses: snapshot.completedPasses,
     passes: snapshot.request.passes,
     hasImage: snapshot.png !== undefined,
-    error: snapshot.error,
+    error: snapshot.error?.slice(0, MAX_MESSAGE_LENGTH),
     request: snapshot.request,
   };
 }
@@ -320,10 +338,10 @@ function openEventStream(res: ServerResponse, jobs: JobManager, id: string): voi
     return;
   }
   res.writeHead(200, {
+    ...SECURITY_HEADERS,
     "content-type": "text/event-stream; charset=utf-8",
     "cache-control": "no-store",
     connection: "keep-alive",
-    "x-content-type-options": "nosniff",
   });
   res.write(`retry: ${SSE_RETRY_MS}\n\n`);
   const heartbeat = setInterval(() => {
@@ -352,10 +370,10 @@ async function handleStatic(
     return;
   }
   res.writeHead(200, {
+    ...SECURITY_HEADERS,
     "content-type": file.contentType,
     "content-length": file.body.length,
     "cache-control": "no-cache",
-    "x-content-type-options": "nosniff",
   });
   res.end(file.body);
 }
@@ -471,4 +489,10 @@ function sendMethodNotAllowed(res: ServerResponse, allow: string): void {
 /** Checks whether a method is `GET` or `HEAD`. */
 function isGetOrHead(method: string): boolean {
   return method === "GET" || method === "HEAD";
+}
+
+/** Checks whether a `content-type` header names `application/json`, ignoring parameters and case. */
+function isJsonContentType(header: string | undefined): boolean {
+  const mediaType = header?.split(";", 1)[0]?.trim().toLowerCase();
+  return mediaType === JSON_MEDIA_TYPE;
 }
